@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penang Heritage Puzzle (Single Random)</title>
+    <style>
+        :root {
+            --bg-color: #fdf6e3;
+            --primary-color: #8b4513;
+            --accent-color: #d35400;
+            --tile-size: 100px; 
+            --board-size: 300px;
+            --grid-gap: 2px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--primary-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        h1 { margin-bottom: 10px; text-align: center; }
+
+        /* SCREENS */
+        #start-screen, #leaderboard-screen {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 300px;
+            margin-top: 50px; /* Space for the fixed music button */
+        }
+
+        #game-screen { display: none; flex-direction: column; align-items: center; margin-top: 20px; }
+
+        /* INPUTS & BUTTONS */
+        input[type="text"] {
+            padding: 10px;
+            font-size: 1.1rem;
+            border: 2px solid var(--primary-color);
+            border-radius: 5px;
+            text-align: center;
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #a04000; }
+        
+        .secondary-btn {
+            background-color: #7f8c8d;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+        .secondary-btn:hover { background-color: #626e6f; }
+
+        /* GLOBAL MUSIC BUTTON (Fixed Top Right) */
+        #global-music-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background-color: #27ae60;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        #global-music-btn:hover { background-color: #219150; }
+
+        /* GAME UI */
+        .stats {
+            display: flex;
+            gap: 15px;
+            font-size: 1.1rem;
+            background: #fff;
+            padding: 8px 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 15px;
+        }
+
+        /* PUZZLE BOARD */
+        #puzzle-container {
+            display: grid;
+            grid-template-columns: repeat(3, var(--tile-size));
+            grid-template-rows: repeat(3, var(--tile-size));
+            gap: var(--grid-gap);
+            background-color: var(--primary-color);
+            padding: 5px;
+            border: 5px solid var(--primary-color);
+            border-radius: 5px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .tile {
+            width: var(--tile-size);
+            height: var(--tile-size);
+            background-size: var(--board-size) var(--board-size); 
+            cursor: pointer;
+            transition: transform 0.1s ease-in-out;
+        }
+        .tile:hover { opacity: 0.9; }
+        .tile.empty { background: #ccc !important; opacity: 0.3; cursor: default; }
+
+        /* PREVIEW */
+        #preview-container { margin-top: 20px; text-align: center; }
+        #preview-img {
+            width: 120px; height: 120px;
+            border: 3px solid var(--primary-color);
+            object-fit: cover;
+        }
+
+        /* MODAL */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            color: white;
+            z-index: 100;
+        }
+        #modal h2 { font-size: 2.5rem; }
+
+        /* LEADERBOARD TABLE */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
+        th { background-color: var(--primary-color); color: white; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+
+    <h1>🧩 Penang Heritage Puzzle</h1>
+    
+    <audio id="bgm" loop>
+        <source src="bgm.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="move-sfx">
+        <source src="move.mp3" type="audio/mpeg">
+    </audio>
+
+    <button id="global-music-btn" onclick="toggleMusic()">🎵 Music Off</button>
+
+    <div id="start-screen">
+        <h2>Enter Your Name</h2>
+        <input type="text" id="username" placeholder="Player Name" maxlength="15">
+        <button onclick="enterGame()">Start Random Puzzle</button>
+    </div>
+
+    <div id="game-screen">
+        <div class="stats">
+            <span>Moves: <b id="move-count">0</b></span>
+            <span>Time: <b id="timer">00:00</b></span>
+        </div>
+
+        <div id="puzzle-container"></div>
+
+        <div class="controls">
+            <button class="secondary-btn" onclick="skipGame()">Skip / Give Up ⏩</button>
+        </div>
+
+        <div id="preview-container">
+            <p>Target:</p>
+            <img id="preview-img" src="" alt="Target">
+        </div>
+    </div>
+
+    <div id="leaderboard-screen" style="display: none;">
+        <h2>🏆 Leaderboard</h2>
+        <div style="max-height: 300px; overflow-y: auto; width: 100%;">
+            <table id="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Name</th>
+                        <th>Time</th>
+                        <th>Mvs</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <button onclick="location.reload()">Play Again</button>
+        <button class="secondary-btn" onclick="clearLeaderboard()">Clear Data</button>
+    </div>
+
+    <div id="modal">
+        <h2 id="modal-title">Puzzle Solved!</h2>
+        <p>Moves: <span id="final-moves">0</span></p>
+        <button onclick="goToLeaderboard()" id="next-btn">View Leaderboard ➡</button>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const gridSize = 3; // 3x3 Grid
+        const tileSize = 100; // Pixels per tile
+        
+        // IMAGES
+        const images = [
+            "image_fbb0d6.jpg",
+            "image_fb5e5b.jpg",
+            "image_fb5e80.jpg",
+            "image_fb4f55.jpg",
+            "image_fb4f16.jpg"
+        ];
+
+        // --- GAME STATE ---
+        let playerName = "Player";
+        let currentImageSrc = ""; // Holds the randomly selected image
+        let totalMoves = 0;
+        let totalSeconds = 0;
+        
+        let tiles = [];
+        let timerInterval;
+        let isSolving = false;
+
+        // --- DOM ELEMENTS ---
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const leaderboardScreen = document.getElementById('leaderboard-screen');
+        const container = document.getElementById('puzzle-container');
+        const moveDisplay = document.getElementById('move-count');
+        const timerDisplay = document.getElementById('timer');
+        const previewImg = document.getElementById('preview-img');
+        const modal = document.getElementById('modal');
+        const bgm = document.getElementById("bgm");
+        const moveSfx = document.getElementById("move-sfx");
+        const musicBtn = document.getElementById("global-music-btn");
+
+        // --- START GAME FLOW ---
+        function enterGame() {
+            const input = document.getElementById('username').value.trim();
+            if(!input) {
+                alert("Please enter a name!");
+                return;
+            }
+            playerName = input;
+            
+            // Attempt to start music
+            bgm.play().then(() => {
+                musicBtn.innerText = "🎵 Music On";
+            }).catch(e => {
+                console.log("Auto-play blocked");
+                musicBtn.innerText = "🎵 Music Off";
+            });
+
+            startScreen.style.display = 'none';
+            gameScreen.style.display = 'flex';
+            
+            // Select Random Image
+            currentImageSrc = images[Math.floor(Math.random() * images.length)];
+            
+            initGame();
+            startTimer();
+        }
+
+        // --- GAME INITIALIZATION ---
+        function initGame() {
+            totalMoves = 0;
+            tiles = [];
+            isSolving = true;
+            
+            moveDisplay.innerText = totalMoves;
+            previewImg.src = currentImageSrc;
+            modal.style.display = 'none';
+
+            // Create array [0..8] for 3x3
+            for (let i = 0; i < gridSize * gridSize; i++) {
+                tiles.push(i);
+            }
+
+            renderBoard();
+            
+            setTimeout(() => {
+                shuffleBoard();
+                isSolving = false;
+            }, 1000);
+        }
+
+        // --- RENDER BOARD ---
+        function renderBoard() {
+            container.innerHTML = '';
+            
+            tiles.forEach((tileIndex, positionIndex) => {
+                const div = document.createElement('div');
+                div.classList.add('tile');
+                
+                // Last tile (8) is empty
+                if (tileIndex === (gridSize * gridSize) - 1) {
+                    div.classList.add('empty');
+                    div.style.background = 'none';
+                    div.style.cursor = 'default';
+                } else {
+                    const row = Math.floor(tileIndex / gridSize);
+                    const col = tileIndex % gridSize;
+                    
+                    div.style.backgroundImage = `url(${currentImageSrc})`;
+                    div.style.backgroundSize = `${gridSize * tileSize}px ${gridSize * tileSize}px`;
+                    div.style.backgroundPosition = `-${col * tileSize}px -${row * tileSize}px`;
+                }
+
+                div.onclick = () => handleTileClick(positionIndex);
+                container.appendChild(div);
+            });
+        }
+
+        // --- GAME LOGIC ---
+        function handleTileClick(index) {
+            if (isSolving) return;
+
+            const emptyIndex = tiles.indexOf((gridSize * gridSize) - 1);
+            
+            if (isAdjacent(index, emptyIndex)) {
+                // Play Sound Effect
+                moveSfx.currentTime = 0;
+                moveSfx.play().catch(()=>{});
+
+                swapTiles(index, emptyIndex);
+                totalMoves++;
+                moveDisplay.innerText = totalMoves;
+                renderBoard();
+                checkWin();
+            }
+        }
+
+        function isAdjacent(idx1, idx2) {
+            const row1 = Math.floor(idx1 / gridSize);
+            const col1 = idx1 % gridSize;
+            const row2 = Math.floor(idx2 / gridSize);
+            const col2 = idx2 % gridSize;
+            return (Math.abs(row1 - row2) + Math.abs(col1 - col2)) === 1;
+        }
+
+        function swapTiles(idx1, idx2) {
+            [tiles[idx1], tiles[idx2]] = [tiles[idx2], tiles[idx1]];
+        }
+
+        // --- SHUFFLE ---
+        function shuffleBoard() {
+            let emptyIndex = tiles.indexOf((gridSize * gridSize) - 1);
+            let previousIndex = -1;
+
+            for (let i = 0; i < 100; i++) {
+                const neighbors = getNeighbors(emptyIndex);
+                const validNeighbors = neighbors.filter(n => n !== previousIndex);
+                const randomNeighbor = validNeighbors[Math.floor(Math.random() * validNeighbors.length)];
+                
+                swapTiles(emptyIndex, randomNeighbor);
+                previousIndex = emptyIndex;
+                emptyIndex = randomNeighbor;
+            }
+            renderBoard();
+        }
+
+        function getNeighbors(index) {
+            const row = Math.floor(index / gridSize);
+            const col = index % gridSize;
+            const neighbors = [];
+
+            if (row > 0) neighbors.push(index - gridSize); // Up
+            if (row < gridSize - 1) neighbors.push(index + gridSize); // Down
+            if (col > 0) neighbors.push(index - 1); // Left
+            if (col < gridSize - 1) neighbors.push(index + 1); // Right
+
+            return neighbors;
+        }
+
+        // --- WIN / SKIP ---
+        function checkWin() {
+            const isSolved = tiles.every((val, index) => val === index);
+            if (isSolved) {
+                showEndModal("Puzzle Solved!");
+            }
+        }
+
+        function skipGame() {
+            showEndModal("Puzzle Skipped");
+        }
+
+        function showEndModal(title) {
+            clearInterval(timerInterval);
+            document.getElementById('final-moves').innerText = totalMoves;
+            document.getElementById('modal-title').innerText = title;
+            modal.style.display = 'flex';
+        }
+
+        function goToLeaderboard() {
+            modal.style.display = 'none';
+            gameScreen.style.display = 'none';
+            leaderboardScreen.style.display = 'flex';
+            saveScore();
+            renderLeaderboard();
+        }
+
+        // --- LEADERBOARD ---
+        function saveScore() {
+            const newEntry = {
+                name: playerName,
+                time: totalSeconds,
+                moves: totalMoves
+            };
+
+            let leaderboard = JSON.parse(localStorage.getItem('penang_puzzle_leaderboard_single')) || [];
+            leaderboard.push(newEntry);
+            localStorage.setItem('penang_puzzle_leaderboard_single', JSON.stringify(leaderboard));
+        }
+
+        function renderLeaderboard() {
+            let leaderboard = JSON.parse(localStorage.getItem('penang_puzzle_leaderboard_single')) || [];
+
+            // Sort logic: 
+            // 1. Time Taken (Ascending - Faster is better)
+            // 2. Moves (Ascending - Fewer is better)
+            leaderboard.sort((a, b) => {
+                if (a.time !== b.time) return a.time - b.time;
+                return a.moves - b.moves;
+            });
+
+            const tbody = document.querySelector('#leaderboard-table tbody');
+            tbody.innerHTML = '';
+
+            leaderboard.forEach((entry, index) => {
+                const mins = Math.floor(entry.time / 60).toString().padStart(2, '0');
+                const secs = (entry.time % 60).toString().padStart(2, '0');
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${entry.name}</td>
+                    <td>${mins}:${secs}</td>
+                    <td>${entry.moves}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function clearLeaderboard() {
+            if(confirm("Clear leaderboard data?")) {
+                localStorage.removeItem('penang_puzzle_leaderboard_single');
+                renderLeaderboard();
+            }
+        }
+
+        // --- UTILS ---
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                totalSeconds++;
+                const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+                const secs = (totalSeconds % 60).toString().padStart(2, '0');
+                timerDisplay.innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function toggleMusic() {
+            if (bgm.paused) {
+                bgm.play();
+                musicBtn.innerText = "🎵 Music On";
+            } else {
+                bgm.pause();
+                musicBtn.innerText = "🎵 Music Off";
+            }
+        }
+    </script>
+</body>
+</html>
